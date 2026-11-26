@@ -6,8 +6,14 @@ import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 @Preview
-fun App() {
+fun App(
+    bluetoothController: BluetoothController = DummyBluetoothController(),
+    sensorController: SensorController = DummySensorController()
+) {
     MaterialTheme {
-        DroneControllerScreen()
+        DroneControllerScreen(
+            bluetoothController = bluetoothController,
+            sensorController = sensorController
+        )
     }
 }
