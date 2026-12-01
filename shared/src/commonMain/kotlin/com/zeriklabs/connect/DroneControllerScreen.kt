@@ -92,10 +92,12 @@ fun FullscreenFpvView(
     val isConnected = connectionState == BluetoothConnectionState.CONNECTED
     var retryTrigger by remember { mutableStateOf(0) }
 
-    val fullStreamUrl = if (cameraIp.startsWith("http")) {
-        "$cameraIp?retry=$retryTrigger"
+    val cleanIp = cameraIp.trim()
+    val fullStreamUrl = if (cleanIp.startsWith("http")) {
+        val separator = if (cleanIp.contains("?")) "&" else "?"
+        "$cleanIp${separator}retry=$retryTrigger"
     } else {
-        "http://$cameraIp:81/stream?retry=$retryTrigger"
+        "http://$cleanIp/?retry=$retryTrigger"
     }
 
     Box(
@@ -1540,7 +1542,8 @@ fun SettingsDialog(
                                         modifier = Modifier.fillMaxWidth()
                                     )
 
-                                    val fullStreamUrl = if (ipAddress.startsWith("http")) ipAddress else "http://$ipAddress:81/stream"
+                                    val cleanIp = ipAddress.trim()
+                                    val fullStreamUrl = if (cleanIp.startsWith("http")) cleanIp else "http://$cleanIp/"
                                     
                                     Box(
                                         modifier = Modifier

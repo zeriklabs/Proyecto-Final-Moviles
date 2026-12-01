@@ -63,6 +63,10 @@ class MainActivity : ComponentActivity() {
         } else {
             permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
+        // Android 17+: acceso a red local (stream de la ESP32-CAM)
+        if (Build.VERSION.SDK_INT >= 37) {
+            permissions.add("android.permission.ACCESS_LOCAL_NETWORK")
+        }
 
         val missingPermissions = permissions.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED

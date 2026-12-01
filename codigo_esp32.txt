@@ -1,0 +1,110 @@
+#include "BluetoothSerial.h"
+
+BluetoothSerial SerialBT;
+
+// Pines L298N
+const int ENA = 14;
+const int IN1 = 27;
+const int IN2 = 26;
+const int IN3 = 25;
+const int IN4 = 33;
+const int ENB = 32;
+
+// Pines HC-SR04
+const int TRIG = 5;
+const int ECHO = 13;
+
+const int DISTANCIA_SEGURA_CM = 10;
+const unsigned long INTERVALO_MEDICION_MS = 200;
+
+int velocidad = 200; // Rango: 0 a 255
+char comando = 'S';
+long ultimaDistancia = 999;
+unsigned long ultimaLecturaMs = 0;
+
+void setup() {
+  Serial.begin(115200);
+  Serial.println("Iniciando Carrito_ESP32...");
+
+  SerialBT.begin("Carrito_ESP32"); // Nombre Bluetooth
+  Serial.println("Bluetooth listo: Carrito_ESP32");
+
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  pinMode(ENB, OUTPUT);
+
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+
+  detener();
+}
+
+long medirDistancia() {
+  digitalWrite(TRIG, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+
+  long duracion = pulseIn(ECHO, HIGH, 25000); // Timeout 25ms (~425 cm máx)
+  if (duracion == 0) return 999;
+  return duracion * 0.034 / 2;
+}
+
+void mover(int i1, int i2, int i3, int i4) {
+  analogWrite(ENA, velocidad);
+  analogWrite(ENB, velocidad);
+  digitalWrite(IN1, i1);
+  digitalWrite(IN2, i2);
+  digitalWrite(IN3, i3);
+  digitalWrite(IN4, i4);
+}
+
+void adelante()  { mover(HIGH, LOW, HIGH, LOW); }
+void atras()     { mover(LOW, HIGH, LOW, HIGH); }
+void izquierda() { mover(LOW, HIGH, HIGH, LOW); }
+void derecha()   { mover(HIGH, LOW, LOW, HIGH); }
+void detener()   { mover(LOW, LOW, LOW, LOW); }
+
+void loop() {
+  if (SerialBT.available()) {
+    comando = SerialBT.read();
+    Serial.print("Comando BT: ");
+    Serial.println(comando);
+  }
+
+  unsigned long ahora = millis();
+  if (ahora - ultimaLecturaMs >= INTERVALO_MEDICION_MS) {
+    ultimaLecturaMs = ahora;
+    ultimaDistancia = medirDistancia();
+
+    Serial.print("Distancia: ");
+    if (ultimaDistancia == 999) {
+      Serial.println("Sin eco / Fuera de rango");
+    } else {
+      Serial.print(ultimaDistancia);
+      Serial.println(" cm");
+    }
+  }
+
+  // Frenado automático si avanza y detecta un obstáculo válido
+  if (comando == 'F' && ultimaDistancia > 0 && ultimaDistancia < DISTANCIA_SEGURA_CM) {
+    comando = 'S';
+    Serial.println("Obstaculo detectado -> Detenido");
+  }
+
+  switch (comando) {
+    case 'F': adelante();  break;
+    case 'B': atras();     break;
+    case 'L': izquierda(); break;
+    case 'R': derecha();   break;
+    case 'S': detener();   break;
+    case '0' ... '9': velocidad = map(comando - '0', 0, 9, 100, 240); break;
+    case 'q': velocidad = 255; break;
+  }
+
+  delay(10);
+}
